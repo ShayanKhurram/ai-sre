@@ -12,11 +12,15 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.10.0"
       - run: uv sync --all-packages --locked
+      - name: Image requirements match the lock file
+        run: |
+          uv export --package shoplite --no-dev --frozen --no-emit-project --no-header -q -o shoplite/requirements.txt
+          git diff --exit-code shoplite/requirements.txt
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
@@ -28,8 +32,8 @@ jobs:
       run:
         working-directory: dashboard
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -41,8 +45,19 @@ jobs:
   helm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
         with:
           version: v4.3.2
       - run: python3 -m scripts.lint_helm
+      # kubeconform runs from its container image on the runner.
+      - run: python3 -m scripts.check_manifests
+
+  shoplite-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the release and faulty targets
+        run: |
+          docker build --target release --build-arg SERVICE=orders shoplite
+          docker build --target faulty --build-arg SERVICE=orders shoplite
