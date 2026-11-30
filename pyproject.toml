@@ -16,7 +16,7 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["agent"]
+members = ["agent", "shoplite"]
 
 [tool.ruff]
 line-length = 100
@@ -34,7 +34,8 @@ addopts = "--strict-markers"
 
 [tool.mypy]
 python_version = "3.12"
-files = ["scripts", "tests", "agent/app"]
+files = ["scripts", "tests", "agent/app", "shoplite"]
+exclude = ["^shoplite/faulty/"]
 mypy_path = "agent"
 explicit_package_bases = true
 check_untyped_defs = true
