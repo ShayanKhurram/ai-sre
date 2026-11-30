@@ -1,0 +1,67 @@
+[project]
+name = "ai-sre"
+version = "0.1.0"
+description = "AI on-call engineer for Kubernetes"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["agent"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["dashboard", "node_modules", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "agent/tests/unit"]
+pythonpath = [".", "agent"]
+addopts = "--strict-markers"
+
+[tool.mypy]
+python_version = "3.12"
+files = ["scripts", "tests", "agent/app"]
+mypy_path = "agent"
+explicit_package_bases = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = false
+
+# Strict on the safety-critical modules (plan.md §15.9). `strict = true` is not
+# allowed per module, so the flags it enables are listed here.
+[[tool.mypy.overrides]]
+module = [
+    "app.schemas",
+    "app.schemas.*",
+    "app.actions",
+    "app.actions.*",
+    "app.redaction",
+    "app.graph.nodes.check_evidence",
+    "scripts.kube_guard",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+check_untyped_defs = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
