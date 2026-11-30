@@ -1,0 +1,15 @@
+name: images
+
+# Image builds to ACR need Azure OIDC federation, which Phase 10 creates.
+# Manual-only until then so it cannot fail on every push.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Image builds are added in Phase 10 (see plan.md)."
