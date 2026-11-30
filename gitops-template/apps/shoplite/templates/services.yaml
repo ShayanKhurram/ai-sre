@@ -1,0 +1,126 @@
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config
+  namespace: {{ $svc.namespace }}
+  labels: {app: {{ $name }}, app.kubernetes.io/part-of: shoplite}
+data:
+  {{- range $key, $value := $svc.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- with $.Values.otelEndpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ . | quote }}
+  {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $svc.namespace }}
+  labels: {app: {{ $name }}, app.kubernetes.io/part-of: shoplite}
+spec:
+  {{- if not $svc.autoscaling }}
+  replicas: {{ $svc.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}, app.kubernetes.io/part-of: shoplite}
+      annotations:
+        # Rolls the pods when configuration changes.
+        checksum/config: {{ toJson $svc.config | sha256sum }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      automountServiceAccountToken: false
+      # Otherwise Kubernetes sets variables such as REDIS_PORT=tcp://... for every
+      # Service, which collide with the application's own settings.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.registry }}/{{ $name }}:{{ $svc.image.tag }}"
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: {{ $name }}-config}
+          {{- with $svc.secretEnv }}
+          env:
+            {{- range . }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef: {name: {{ .secret }}, key: {{ .key }}}
+            {{- end }}
+          {{- end }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 90
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: {{ $svc.readinessPath }}, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $svc.namespace }}
+  labels: {app: {{ $name }}, app.kubernetes.io/part-of: shoplite}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ $svc.namespace }}
+spec:
+  # maxUnavailable keeps single-replica services from blocking node drains.
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app: {{ $name }}}
+{{- with $svc.autoscaling }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  namespace: {{ $svc.namespace }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: {{ .minReplicas }}
+  maxReplicas: {{ .maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: {{ .targetCPUUtilization }}}
+{{- end }}
+{{- end }}

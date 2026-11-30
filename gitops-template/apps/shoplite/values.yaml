@@ -1,0 +1,107 @@
+registry: shoplite
+
+# OTLP endpoint for traces. Empty disables export.
+otelEndpoint: ""
+
+services:
+  gateway:
+    namespace: shop
+    image:
+      tag: "1.0.1"
+    readinessPath: /readyz
+    config:
+      RATE_LIMIT_RPS: "300"
+      RATE_LIMIT_BURST: "600"
+      UPSTREAM_TIMEOUT_S: "10"
+    resources:
+      requests: {cpu: 200m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    autoscaling:
+      minReplicas: 1
+      maxReplicas: 3
+      targetCPUUtilization: 70
+
+  orders:
+    namespace: shop
+    image:
+      tag: "1.0.0"
+    readinessPath: /readyz
+    config:
+      DB_HOST: postgres
+      DB_POOL_SIZE: "20"
+      DB_POOL_TIMEOUT_S: "2"
+      ORDER_RETENTION_MINUTES: "30"
+    secretEnv:
+      - {name: DB_PASSWORD, secret: postgres-credentials, key: password}
+    resources:
+      requests: {cpu: 200m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    autoscaling:
+      minReplicas: 1
+      maxReplicas: 3
+      targetCPUUtilization: 70
+
+  inventory:
+    namespace: shop
+    image:
+      tag: "1.0.0"
+    readinessPath: /readyz
+    replicas: 1
+    config:
+      DB_HOST: postgres
+      DB_POOL_SIZE: "10"
+      REDIS_HOST: redis
+      REDIS_TIMEOUT_MS: "500"
+      CACHE_TTL_S: "30"
+      LEAK_MB_PER_MIN: "0"
+    secretEnv:
+      - {name: DB_PASSWORD, secret: postgres-credentials, key: password}
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+
+  payments:
+    namespace: shop
+    image:
+      tag: "1.0.0"
+    readinessPath: /readyz
+    replicas: 1
+    config:
+      PROVIDER_URL: http://fake-provider.external:8000
+      PROVIDER_TIMEOUT_MS: "5000"
+      PROVIDER_RETRIES: "1"
+    secretEnv:
+      - {name: PROVIDER_API_KEY, secret: payments-secrets, key: provider-api-key}
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+
+  # Stands in for the third-party payment API, outside the shop namespace.
+  fake-provider:
+    namespace: external
+    image:
+      tag: "1.0.0"
+    readinessPath: /readyz
+    replicas: 1
+    config:
+      LATENCY_MS: "250"
+      JITTER_MS: "30"
+      ERROR_RATE: "0"
+    secretEnv:
+      - {name: PROVIDER_API_KEY, secret: fake-provider-secrets, key: provider-api-key}
+    resources:
+      requests: {cpu: 50m, memory: 96Mi}
+      limits: {cpu: 300m, memory: 192Mi}
+
+postgres:
+  image: postgres:16-alpine
+  storage: 1Gi
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+redis:
+  image: redis:7-alpine
+  resources:
+    requests: {cpu: 50m, memory: 32Mi}
+    limits: {cpu: 300m, memory: 128Mi}

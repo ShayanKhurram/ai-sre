@@ -1,0 +1,5 @@
+apiVersion: v2
+name: shoplite
+description: ShopLite services, Postgres and Redis
+type: application
+version: 1.0.0

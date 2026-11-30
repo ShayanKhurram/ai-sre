@@ -1,0 +1,2 @@
+# AKS: the registry name is filled in when the Azure infrastructure is created.
+registry: REPLACE_ME.azurecr.io/shoplite
