@@ -33,6 +33,6 @@ AI on-call engineer for Kubernetes. The full plan is in `plan.md`; deviations ar
 - Keep the local stack light. If memory runs out, say so and suggest what to disable.
 
 ## Commands
-`make setup` · `make cluster-up` / `cluster-down` · `make lint` · `make typecheck` · `make test`
+`make setup` · `make cluster-up` / `cluster-down` · `make bootstrap` · `make app-up` · `make smoke` · `make lint` · `make typecheck` · `make test`
 
 Dev machine is Windows: keep Makefile recipes portable (call `uv run python -m ...`).
