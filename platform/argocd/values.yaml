@@ -1,0 +1,32 @@
+# Light Argo CD install for a laptop: one replica of what the project uses.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+configs:
+  cm:
+    # Poll git often enough that a commit is deployed well within 2 minutes.
+    timeout.reconciliation: 30s
+    timeout.reconciliation.jitter: 0s
+controller:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 768Mi}
+repoServer:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+server:
+  resources:
+    requests: {cpu: 25m, memory: 96Mi}
+    limits: {memory: 256Mi}
+redis:
+  image:
+    # The chart's default mirror (ecr-public.aws.com) stalls from the dev network.
+    # Same official image and tag, from Docker Hub.
+    repository: docker.io/library/redis
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {memory: 128Mi}

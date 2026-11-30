@@ -1,0 +1,34 @@
+# Steady load, in the chaos namespace so the agent cannot see it. The k6-scripts
+# ConfigMap is generated from this directory by `make app-up`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k6-steady
+  namespace: chaos
+  labels: {app: k6-steady}
+spec:
+  replicas: 1
+  # k6 has no readiness probe; this makes a start-up crash fail the rollout.
+  minReadySeconds: 15
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: k6-steady}
+  template:
+    metadata:
+      labels: {app: k6-steady}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: [run, --quiet, --summary-mode=disabled, /scripts/steady.js]
+          env:
+            - {name: BASE_URL, value: "http://gateway.shop:8000"}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+      volumes:
+        - name: scripts
+          configMap: {name: k6-scripts}
